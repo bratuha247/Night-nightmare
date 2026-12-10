@@ -1,0 +1,60 @@
+name: Build DARK NIGHT APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract ZIP
+        run: |
+          mkdir extracted
+          unzip -q DARK_NIGHT_APK_BUILD_READY.zip -d extracted
+          GAME_DIR=$(find extracted -name package.json -printf '%h\n' | head -n 1)
+          echo "GAME_DIR=$GAME_DIR" >> $GITHUB_ENV
+          echo "Game directory: $GAME_DIR"
+
+      - name: Install dependencies
+        run: npm install --prefix "$GAME_DIR"
+
+      - name: Build game
+        run: |
+          cd "$GAME_DIR"
+          npm run build
+
+      - name: Sync Android
+        run: |
+          cd "$GAME_DIR"
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd "$GAME_DIR/android"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DARK-NIGHT-APK
+          path: extracted/**/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
