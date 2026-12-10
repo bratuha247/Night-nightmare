@@ -1,0 +1,55 @@
+name: Build DARK NIGHT APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Game ZIP
+        run: |
+          unzip -q DARK_NIGHT_APK_BUILD_READY.zip
+          ls -la dark-night-apk-ready
+
+      - name: Install Dependencies
+        working-directory: dark-night-apk-ready
+        run: npm install --no-audit --no-fund
+
+      - name: Build Game
+        working-directory: dark-night-apk-ready
+        run: npm run build
+
+      - name: Sync Android
+        working-directory: dark-night-apk-ready
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: dark-night-apk-ready/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DARK-NIGHT-APK
+          path: dark-night-apk-ready/android/app/build/outputs/apk/debug/app-debug.apk
